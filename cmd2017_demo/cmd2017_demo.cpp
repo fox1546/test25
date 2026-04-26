@@ -9,13 +9,30 @@
 #include <filesystem>
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
 
 #pragma comment(lib, "ws2_32.lib")
 
 namespace fs = std::filesystem;
 
 const int PORT = 8080;
-const std::string BOOKS_DIR = "./books";
+std::string g_books_dir;
+
+std::string wstring_to_utf8(const std::wstring& wstr) {
+    if (wstr.empty()) return "";
+    int size = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), (int)wstr.size(), NULL, 0, NULL, NULL);
+    std::string str(size, 0);
+    WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), (int)wstr.size(), &str[0], size, NULL, NULL);
+    return str;
+}
+
+std::wstring utf8_to_wstring(const std::string& str) {
+    if (str.empty()) return L"";
+    int size = MultiByteToWideChar(CP_UTF8, 0, str.c_str(), (int)str.size(), NULL, 0);
+    std::wstring wstr(size, 0);
+    MultiByteToWideChar(CP_UTF8, 0, str.c_str(), (int)str.size(), &wstr[0], size);
+    return wstr;
+}
 
 std::string url_decode(const std::string& str) {
     std::string result;
@@ -63,10 +80,13 @@ std::map<std::string, std::string> parse_query(const std::string& query) {
 std::vector<std::string> get_book_list() {
     std::vector<std::string> books;
     try {
-        if (fs::exists(BOOKS_DIR) && fs::is_directory(BOOKS_DIR)) {
-            for (const auto& entry : fs::directory_iterator(BOOKS_DIR)) {
-                if (entry.is_regular_file() && entry.path().extension() == ".txt") {
-                    books.push_back(entry.path().filename().string());
+        std::wstring books_dir_w = utf8_to_wstring(g_books_dir);
+        if (fs::exists(books_dir_w) && fs::is_directory(books_dir_w)) {
+            for (const auto& entry : fs::directory_iterator(books_dir_w)) {
+                if (entry.is_regular_file() && entry.path().extension() == L".txt") {
+                    std::wstring filename_w = entry.path().filename().wstring();
+                    std::string filename_utf8 = wstring_to_utf8(filename_w);
+                    books.push_back(filename_utf8);
                 }
             }
         }
@@ -77,13 +97,25 @@ std::vector<std::string> get_book_list() {
     return books;
 }
 
-std::string read_file(const std::string& filepath) {
-    std::ifstream file(filepath, std::ios::binary);
-    if (!file) {
+std::string read_file(const std::wstring& filepath_w) {
+    FILE* file = nullptr;
+    errno_t err = _wfopen_s(&file, filepath_w.c_str(), L"rb");
+    if (err != 0 || file == nullptr) {
         return "";
     }
-    std::string content((std::istreambuf_iterator<char>(file)),
-        std::istreambuf_iterator<char>());
+
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+
+    std::string content(size, 0);
+    size_t read_count = fread(&content[0], 1, size, file);
+    fclose(file);
+
+    if (read_count != (size_t)size) {
+        content.resize(read_count);
+    }
+
     return content;
 }
 
@@ -205,8 +237,10 @@ std::string generate_read_page(const std::string& book_name,
     const std::string& font_color,
     const std::string& bg_color) {
 
-    std::string filepath = BOOKS_DIR + "/" + book_name;
-    std::string content = read_file(filepath);
+    std::wstring books_dir_w = utf8_to_wstring(g_books_dir);
+    std::wstring book_name_w = utf8_to_wstring(book_name);
+    std::wstring filepath_w = books_dir_w + L"/" + book_name_w;
+    std::string content = read_file(filepath_w);
 
     std::ostringstream html;
     html << "<!DOCTYPE html>" << std::endl;
@@ -476,9 +510,11 @@ std::string handle_request(const std::string& request) {
         }
 
         std::string book_name = it->second;
-        std::string filepath = BOOKS_DIR + "/" + book_name;
+        std::wstring books_dir_w = utf8_to_wstring(g_books_dir);
+        std::wstring book_name_w = utf8_to_wstring(book_name);
+        std::wstring filepath_w = books_dir_w + L"/" + book_name_w;
 
-        if (!fs::exists(filepath) || !fs::is_regular_file(filepath)) {
+        if (!fs::exists(filepath_w) || !fs::is_regular_file(filepath_w)) {
             return build_http_response(generate_404_page(), "text/html; charset=utf-8", 404);
         }
 
@@ -495,6 +531,16 @@ std::string handle_request(const std::string& request) {
 }
 
 int main() {
+    char exe_path[MAX_PATH];
+    GetModuleFileNameA(NULL, exe_path, MAX_PATH);
+    fs::path exe_dir = fs::path(exe_path).parent_path();
+    g_books_dir = (exe_dir / "books").string();
+
+    if (!fs::exists(g_books_dir)) {
+        std::cout << "警告: books目录不存在，正在创建..." << std::endl;
+        fs::create_directory(g_books_dir);
+    }
+
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
         std::cerr << "WSAStartup failed" << std::endl;
@@ -536,8 +582,9 @@ int main() {
     std::cout << "========================================" << std::endl;
     std::cout << "        阅读器服务已启动" << std::endl;
     std::cout << "========================================" << std::endl;
+    std::cout << "程序目录: " << exe_dir << std::endl;
     std::cout << "服务地址: http://localhost:" << PORT << std::endl;
-    std::cout << "书籍目录: " << BOOKS_DIR << std::endl;
+    std::cout << "书籍目录: " << g_books_dir << std::endl;
     std::cout << "按 Ctrl+C 停止服务" << std::endl;
     std::cout << "========================================" << std::endl;
     std::cout << std::endl;
