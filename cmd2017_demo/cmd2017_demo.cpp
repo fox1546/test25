@@ -1,4 +1,5 @@
 ﻿#define _WINSOCK_DEPRECATED_NO_WARNINGS
+#pragma execution_character_set("utf-8")
 #include <iostream>
 #include <string>
 #include <vector>
@@ -178,7 +179,7 @@ std::string generate_home_page() {
     html << "    </style>" << std::endl;
     html << "</head>" << std::endl;
     html << "<body>" << std::endl;
-    html << "    <h1>📚 我的书架</h1>" << std::endl;
+    html << "    <h1>我的书架</h1>" << std::endl;
 
     if (books.empty()) {
         html << "    <p class=\"empty-message\">books文件夹中没有找到txt文件</p>" << std::endl;
@@ -215,15 +216,10 @@ std::string generate_read_page(const std::string& book_name,
     html << "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" << std::endl;
     html << "    <title>" << html_escape(book_name) << " - 阅读器</title>" << std::endl;
     html << "    <style>" << std::endl;
-    html << "        :root {" << std::endl;
-    html << "            --font-family: " << font_family << ";" << std::endl;
-    html << "            --font-color: " << font_color << ";" << std::endl;
-    html << "            --bg-color: " << bg_color << ";" << std::endl;
-    html << "        }" << std::endl;
     html << "        body {" << std::endl;
-    html << "            font-family: var(--font-family);" << std::endl;
-    html << "            color: var(--font-color);" << std::endl;
-    html << "            background-color: var(--bg-color);" << std::endl;
+    html << "            font-family: " << font_family << ";" << std::endl;
+    html << "            color: " << font_color << ";" << std::endl;
+    html << "            background-color: " << bg_color << ";" << std::endl;
     html << "            margin: 0;" << std::endl;
     html << "            padding: 0;" << std::endl;
     html << "            transition: background-color 0.3s, color 0.3s;" << std::endl;
@@ -304,12 +300,12 @@ std::string generate_read_page(const std::string& book_name,
     html << "            <div class=\"setting-item\">" << std::endl;
     html << "                <label for=\"font-select\">字体:</label>" << std::endl;
     html << "                <select id=\"font-select\">" << std::endl;
-    html << "                    <option value=\"'Microsoft YaHei', 'Segoe UI', Arial, sans-serif\"" << (font_family.find("Microsoft YaHei") != std::string::npos ? " selected" : "") << ">微软雅黑</option>" << std::endl;
-    html << "                    <option value=\"'SimSun', '宋体', serif\"" << (font_family.find("SimSun") != std::string::npos ? " selected" : "") << ">宋体</option>" << std::endl;
-    html << "                    <option value=\"'KaiTi', '楷体', serif\"" << (font_family.find("KaiTi") != std::string::npos ? " selected" : "") << ">楷体</option>" << std::endl;
-    html << "                    <option value=\"'SimHei', '黑体', sans-serif\"" << (font_family.find("SimHei") != std::string::npos ? " selected" : "") << ">黑体</option>" << std::endl;
-    html << "                    <option value=\"'Times New Roman', Times, serif\"" << (font_family.find("Times New Roman") != std::string::npos ? " selected" : "") << ">Times New Roman</option>" << std::endl;
-    html << "                    <option value=\"'Courier New', Courier, monospace\"" << (font_family.find("Courier New") != std::string::npos ? " selected" : "") << ">Courier New</option>" << std::endl;
+    html << "                    <option value=\"Microsoft YaHei, Segoe UI, Arial, sans-serif\"" << (font_family.find("Microsoft YaHei") != std::string::npos ? " selected" : "") << ">微软雅黑</option>" << std::endl;
+    html << "                    <option value=\"SimSun, 宋体, serif\"" << (font_family.find("SimSun") != std::string::npos ? " selected" : "") << ">宋体</option>" << std::endl;
+    html << "                    <option value=\"KaiTi, 楷体, serif\"" << (font_family.find("KaiTi") != std::string::npos ? " selected" : "") << ">楷体</option>" << std::endl;
+    html << "                    <option value=\"SimHei, 黑体, sans-serif\"" << (font_family.find("SimHei") != std::string::npos ? " selected" : "") << ">黑体</option>" << std::endl;
+    html << "                    <option value=\"Times New Roman, Times, serif\"" << (font_family.find("Times New Roman") != std::string::npos ? " selected" : "") << ">Times New Roman</option>" << std::endl;
+    html << "                    <option value=\"Courier New, Courier, monospace\"" << (font_family.find("Courier New") != std::string::npos ? " selected" : "") << ">Courier New</option>" << std::endl;
     html << "                </select>" << std::endl;
     html << "            </div>" << std::endl;
     html << "            <div class=\"setting-item\">" << std::endl;
@@ -334,42 +330,46 @@ std::string generate_read_page(const std::string& book_name,
 
     html << "    </div>" << std::endl;
     html << "    <script>" << std::endl;
-    html << "        const root = document.documentElement;" << std::endl;
     html << "        const fontSelect = document.getElementById('font-select');" << std::endl;
     html << "        const colorSelect = document.getElementById('color-select');" << std::endl;
     html << "        const bgSelect = document.getElementById('bg-select');" << std::endl;
+    html << "        const body = document.body;" << std::endl;
+    html << std::endl;
+    html << "        function applySettings() {" << std::endl;
+    html << "            const savedFont = localStorage.getItem('reader-font');" << std::endl;
+    html << "            const savedColor = localStorage.getItem('reader-color');" << std::endl;
+    html << "            const savedBg = localStorage.getItem('reader-bg');" << std::endl;
+    html << std::endl;
+    html << "            if (savedFont) {" << std::endl;
+    html << "                fontSelect.value = savedFont;" << std::endl;
+    html << "                body.style.fontFamily = savedFont;" << std::endl;
+    html << "            }" << std::endl;
+    html << "            if (savedColor) {" << std::endl;
+    html << "                colorSelect.value = savedColor;" << std::endl;
+    html << "                body.style.color = savedColor;" << std::endl;
+    html << "            }" << std::endl;
+    html << "            if (savedBg) {" << std::endl;
+    html << "                bgSelect.value = savedBg;" << std::endl;
+    html << "                body.style.backgroundColor = savedBg;" << std::endl;
+    html << "            }" << std::endl;
+    html << "        }" << std::endl;
     html << std::endl;
     html << "        fontSelect.addEventListener('change', function() {" << std::endl;
-    html << "            root.style.setProperty('--font-family', this.value);" << std::endl;
+    html << "            body.style.fontFamily = this.value;" << std::endl;
     html << "            localStorage.setItem('reader-font', this.value);" << std::endl;
     html << "        });" << std::endl;
     html << std::endl;
     html << "        colorSelect.addEventListener('input', function() {" << std::endl;
-    html << "            root.style.setProperty('--font-color', this.value);" << std::endl;
+    html << "            body.style.color = this.value;" << std::endl;
     html << "            localStorage.setItem('reader-color', this.value);" << std::endl;
     html << "        });" << std::endl;
     html << std::endl;
     html << "        bgSelect.addEventListener('input', function() {" << std::endl;
-    html << "            root.style.setProperty('--bg-color', this.value);" << std::endl;
+    html << "            body.style.backgroundColor = this.value;" << std::endl;
     html << "            localStorage.setItem('reader-bg', this.value);" << std::endl;
     html << "        });" << std::endl;
     html << std::endl;
-    html << "        const savedFont = localStorage.getItem('reader-font');" << std::endl;
-    html << "        const savedColor = localStorage.getItem('reader-color');" << std::endl;
-    html << "        const savedBg = localStorage.getItem('reader-bg');" << std::endl;
-    html << std::endl;
-    html << "        if (savedFont) {" << std::endl;
-    html << "            fontSelect.value = savedFont;" << std::endl;
-    html << "            root.style.setProperty('--font-family', savedFont);" << std::endl;
-    html << "        }" << std::endl;
-    html << "        if (savedColor) {" << std::endl;
-    html << "            colorSelect.value = savedColor;" << std::endl;
-    html << "            root.style.setProperty('--font-color', savedColor);" << std::endl;
-    html << "        }" << std::endl;
-    html << "        if (savedBg) {" << std::endl;
-    html << "            bgSelect.value = savedBg;" << std::endl;
-    html << "            root.style.setProperty('--bg-color', savedBg);" << std::endl;
-    html << "        }" << std::endl;
+    html << "        applySettings();" << std::endl;
     html << "    </script>" << std::endl;
     html << "</body>" << std::endl;
     html << "</html>" << std::endl;
